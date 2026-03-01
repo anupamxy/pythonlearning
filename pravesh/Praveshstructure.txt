@@ -1,0 +1,307 @@
+1. IMPORTS AND MODULE ORGANIZATION
+
+import json
+import logging
+from typing import List
+from uuid import UUID, uuid4
+from django.db.models import Q, F
+from datetime import datetime, timedelta
+
+# Conditional environment-based import
+if API_TYPE == 'devel':
+    from pravesh_apps.settings import NIYUKTI1_URL
+Standard library imports (json, logging, datetime)
+Third-party imports (requests, Django modules)
+Conditional imports based on environment (API_TYPE)
+Aliased imports (from uuid import UUID, uuid4)
+2. OBJECT-ORIENTED PROGRAMMING (OOP)
+Classes and Inheritance
+
+class SourceCandidateApiView(PraveshBaseApiView):  # Inherits from base class
+    http_method_names = ["post", "get"]             # Class attributes
+    ITEMS_PER_PAGE = 10
+    admins = [settings.ADMIN, settings.SUPER_ADMIN, settings.CUSTOM]
+Magic Methods (__init__, __call__, __str__)
+
+@deconstructible
+class UploadToPathAndRename:
+    def __init__(self, path, file_type):        # Constructor
+        self.sub_path = path
+        self.file_type = file_type
+
+    def __call__(self, instance, filename):     # Makes instance callable
+        ext = filename.split('.')[-1]
+        filename = '{}_{}_{}.{}'.format(prefix, user_instance, self.file_type, ext)
+        return os.path.join(self.sub_path, filename)
+
+class StudentUser(models.Model):
+    def __str__(self):                          # String representation
+        return str(self.user)
+Inner/Nested Classes
+
+class CandidateInformationApiView(PraveshBaseApiView):
+
+    @Field.register_lookup
+    class IntegerValue(Transform):             # Nested class
+        lookup_name = 'int'
+        bilateral = True
+        def as_sql(self, compiler, connection):
+            sql, params = compiler.compile(self.lhs)
+            sql = 'CAST(%s AS UNSIGNED)' % sql
+            return sql, params
+
+    class Meta:                                # Django model inner class
+        db_table = 'student_user'
+3. DECORATORS
+
+@deconstructible                   # Django decorator for migration compatibility
+class UploadToPathAndRename: ...
+
+@staticmethod                      # No implicit self — utility function in class
+def get_applicant_dict(user_ids, request): ...
+
+@Field.register_lookup             # Registers a custom ORM lookup
+class IntegerValue(Transform): ...
+4. LIST & DICTIONARY COMPREHENSIONS
+List Comprehensions
+
+# Basic
+user_ids = [x['user_id'] for x in paginated_qs]
+
+# With condition filter
+ordered_users = [users_map[uid] for uid in user_ids if uid in users_map]
+
+# Nested with method call
+valid_user_ids = set(
+    User.objects.filter(id__in=[r.get('user_id') for r in (results or [])]).values_list("id", flat=True)
+)
+Dictionary Comprehensions
+
+# Nested dict comprehension
+search_data = {
+    r["user_id"]: {
+        'job_id': r.get('job_id'),
+        'contact_comment': r.get('contact_comment'),
+        'score': float(r.get("azure_score") or 0.0)
+    }
+    for r in (page_rows or [])
+}
+
+# With condition (filter None values)
+kwargs = {key: value for key, value in {
+    "college__category_id__in": category_ids,
+    "total_exp__int__range": experience,
+    "is_active": True,
+}.items() if value is not None}
+5. STRING FORMATTING
+
+# F-strings (most common)
+logger.info(f"Endpoint: {url} - {json.dumps(data, indent=4)}")
+return f"{round(v / 100000, 1)} LPA"
+
+# .format() method
+filename = '{}_{}_{}.{}'.format(prefix, user_instance, self.file_type, ext)
+
+# % operator (old-style)
+sql = 'CAST(%s AS UNSIGNED)' % sql
+6. EXCEPTION HANDLING
+
+# Catching specific exception types
+try:
+    response = requests.post(url, json=data, headers=headers)
+except (requests.ConnectionError, requests.exceptions.HTTPError) as e:
+    logger.error(f"Niyukti error: {e}")
+    response = False
+
+# Bare except for fallback defaults
+try:
+    end_year = exp.get('end_date').year
+    end_month = exp.get('end_date').month
+except Exception:
+    end_year = datetime.now().year
+    end_month = datetime.now().month
+
+# Exception in event loop setup
+try:
+    loop = asyncio.get_event_loop()
+except RuntimeError:
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
+7. CONTEXT MANAGERS
+
+# Django's atomic database transaction
+with transaction.atomic():
+    SearchedCandidate.objects.bulk_create(
+        rows,
+        batch_size=1000,
+        ignore_conflicts=True
+    )
+8. TERNARY (CONDITIONAL) EXPRESSIONS
+
+v = v * 100000 if v < 100 else v
+
+"college": 142 if ue.get('college__id') is None else ue.get('college__id'),
+
+"college_name": ue.get('college_name') if ue.get('college__id') is None
+                else college_name_values(ue.get('college__name'), ue.get('college__nick_name')),
+
+work_ex_str = f"{year} Y {month} M".strip() if total_exp else "Fresher"
+9. *args AND **kwargs
+
+def processing(self, serializer, request, *args, **kwargs):
+    pass
+
+def acquire(self, request, *args, **kwargs):
+    pass
+
+# Dynamic filter kwargs built at runtime
+kwargs = {"college__category_id__in": category_ids, "is_active": True}
+user_ids = StudentUser.objects.filter(**kwargs)   # Unpacked into filter
+10. DEFAULT ARGUMENTS
+
+def niyukti(endpoint, data, auth_token=None):    # None as default
+    pass
+
+# Django model field defaults
+vendor_history = JSONField(default=list, blank=True)  # callable default
+contact_comment = JSONField(default=list, blank=True, null=True)
+11. SET OPERATIONS
+
+# Creating sets
+is_active_ids = set([element['job_segment_id'] for element in job_segments])
+existing_user_ids = set(SearchedCandidate.objects.filter(...).values_list('user_id', flat=True))
+
+# Set difference to find new items
+new_job_segments = is_active_ids - existing_job_segments
+
+# Set membership test (O(1) lookup)
+rows = [row for row in rows if row.user_id not in existing_user_ids]
+12. DJANGO ORM — QuerySets, Q, F
+
+# Q objects for complex OR/AND queries
+filter_conditions = Q(uuid=batch_uuid)
+if job_id:
+    filter_conditions |= Q(job_id=job_id)
+
+SearchedCandidate.objects.filter(filter_conditions).order_by("-azure_score")
+
+# F expression — reference DB column in query
+.values(email=F('user__email'), phone=F('user__phone'))
+
+# Aggregation
+.annotate(count=Count('id'))
+.annotate(amount=Sum('amount'))
+
+# Bulk operations
+SearchedCandidate.objects.bulk_create(rows, batch_size=1000, ignore_conflicts=True)
+CollegeSegment.objects.bulk_update(job_segments_update_object, ['is_active'])
+13. STATIC METHODS
+
+@staticmethod
+def get_applicant_dict(user_ids, request):
+    token = request.COOKIES.get("user_token")
+    if not token:
+        token = request.META.get('HTTP_AUTHORIZATION').split(' ')[-1]
+    niyukti_response = niyukti('job/sandhi/get/applicants/', payload, token)
+    return niyukti_response['data']
+14. CLOSURES (Nested Functions)
+
+# Inner function that captures outer scope
+def acquire(self, request, *args, **kwargs):
+    ...
+    def fmt_ctc(v):               # Closure — used only within acquire()
+        if not v:
+            return None
+        v = v * 100000 if v < 100 else v
+        return f"{round(v / 100000, 1)} LPA"
+
+    cur_ctc_fmt = fmt_ctc(user.get('cur_ctc'))
+15. DICTIONARY setdefault() PATTERN
+
+# Efficiently group querysets into dicts by key
+education_dict, work_dict, project_dict = {}, {}, {}
+
+for e in education_qs:
+    education_dict.setdefault(e['user__id'], []).append(e)
+
+for w in work_qs:
+    work_dict.setdefault(w['user__id'], []).append(w)
+16. ASYNC / EVENT LOOP
+
+import asyncio
+
+try:
+    loop = asyncio.get_event_loop()
+except RuntimeError:
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
+
+# Run blocking task in background thread
+loop.run_in_executor(None, self.build_csv, students, request, mail_data)
+17. LOGGING
+
+logger = logging.getLogger(__name__)   # Module-level logger
+
+logger.info(f"Saved {len(rows)} searched candidate rows")
+logger.error(f"Niyukti error: {e}")
+logger.warning(f"Skipping invalid user_id={user_id}")
+18. SERIALIZERS (Django REST Framework)
+
+class SourceCandidateSerializer(serializers.Serializer):
+    experience = RangeIntSerializer(required=False)            # Nested serializer
+    skills_name = serializers.ListField(
+        child=serializers.CharField(), required=False, default=list
+    )
+
+class AdminCollegeEditSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = College
+        exclude = ('create_time', 'update_time')
+
+    def update(self, instance, validated_data):
+        job_segments = validated_data.pop('job_segments', None)  # .pop() with default
+        super().update(instance, validated_data)                 # super() call
+        return instance
+19. PAGINATION
+
+from rest_framework.pagination import PageNumberPagination
+
+paginator = PageNumberPagination()
+paginator.page_size = self.ITEMS_PER_PAGE        # Class attribute used
+page_rows = paginator.paginate_queryset(base_qs, request)
+# ... build data list ...
+envelope = paginator.get_paginated_response(data).data
+return [True, "", envelope]
+20. UUID HANDLING
+
+from uuid import UUID, uuid4
+
+raw_uuid = request.query_params.get("uuid")
+try:
+    batch_uuid = UUID(raw_uuid)           # Validate UUID format
+except Exception as e:
+    return [False, f"Invalid uuid {e}", {}]
+
+uuid = models.UUIDField(db_index=True, null=False)   # UUID model field
+Summary Table
+Concept	Where Used
+Classes & Inheritance	All view classes, model classes
+Magic Methods	__init__, __call__, __str__
+Decorators	@staticmethod, @deconstructible, @Field.register_lookup
+List Comprehensions	Data extraction loops
+Dict Comprehensions	search_data, kwargs building
+F-strings	Logging, URL building, formatted output
+Exception Handling	API calls, date parsing
+Context Managers	transaction.atomic()
+Ternary Expressions	CTC formatting, college name, work_ex
+*args/**kwargs	All view methods
+Sets	Deduplication, membership testing
+Django Q/F/ORM	All database queries
+Closures	fmt_ctc() inside acquire()
+setdefault()	Grouping querysets by user_id
+Async/Event Loop	Background CSV export
+Static Methods	Utility functions on views
+UUID	Batch tracking
+Pagination	DRF PageNumberPagination
+Logging	All service call tracking
+Serializers	Input validation, DRF integration
