@@ -1,0 +1,263 @@
+1. Object-Oriented Programming & Inheritance
+The entire project is built on class-based architecture. The core is NiyuktiBaseApiView which extends DRF's APIView:
+
+
+class NiyuktiBaseApiView(APIView):
+    def acquire(self, request, *args, **kwargs):
+        raise Exception("Please Override this function")  # Abstract-like method
+
+    def processing(self, serializer, request):
+        raise Exception("Please Override this function")
+Every API view in the project inherits from this base and overrides these methods:
+
+
+class JobApplicantCommentApiView(NiyuktiBaseApiView):
+    http_method_names = ['get', 'post']
+    serializer_class = JobApplicantCommentSerializer
+
+    def acquire(self, request, *args, **kwargs):   # called on GET
+        ...
+    def processing(self, serializer, request):     # called on POST
+        ...
+Why this pattern? The base class handles HTTP routing, serializer validation, timing, and response formatting. Subclasses only write business logic. This is the Template Method Pattern.
+
+2. Decorators
+
+# @staticmethod — method belongs to class, not instance, no self/cls needed
+@staticmethod
+def action_history(user_dict, action):
+    return {'user_id': user_dict.get('user_id'), ...}
+
+# @cached — memoizes the function result using TTL cache
+@cached(cache=TTLCache(maxsize=4096, ttl=3600))
+def get_job_recommendations(self, job_ids, user_id):
+    ...
+
+# @receiver — connects a function to a Django signal
+@receiver(ai_call_credit_deduction)
+def new_deduct_calling_credit(sender, instance, **kwargs):
+    ...
+
+# @sync_to_async — wraps a sync DB call so it can be awaited in async code
+@sync_to_async
+def get_candidate(self, assessment_id):
+    return JobCandidateOpenAiAssessment.objects.get(id=assessment_id)
+
+# @deconstructible — makes a class serializable into Django migrations
+@deconstructible
+class UploadToPathAndRename:
+    def __call__(self, instance, filename):  # Makes instance callable like a function
+        ...
+3. Django ORM
+This is used everywhere for all database operations:
+
+
+# Basic filter + first
+interview_kit = RecruiterInterviewKit.objects.filter(id=kit_id).first()
+
+# select_related — fetches FK in a single JOIN query (avoids N+1)
+interview_kits = RecruiterInterviewKit.objects.all().select_related('job').order_by('-created_at')
+
+# prefetch_related — for reverse FK and ManyToMany (separate query, cached)
+vendor_jobs = VendorJob.objects.filter(...).prefetch_related()
+
+# Q objects — complex OR/AND/NOT conditions
+admin_ids = JobApplicant.objects.filter(
+    Q(applied_by__isnull=False) | Q(vendor_id__isnull=False),
+    ~Q(job__job_status="CLOSE")   # ~ means NOT
+)
+
+# values() / values_list() — return dicts/tuples instead of model instances
+jobs = JobDetail.objects.values('id', 'job_title').filter(company_id=company_id)
+vendor_ids = JobApplicant.objects.filter(...).values_list("vendor_id", flat=True)
+
+# exists() — efficient boolean check without fetching data
+if JobDetail.objects.filter(id=job_id).exists():
+    ...
+
+# bulk_create / bulk_update — single query for many rows
+SuperBotQueue.objects.bulk_create(calling_params)
+JobApplicant.objects.bulk_update(job_applicants, ["ai_calling_score"])
+
+# Subquery + OuterRef — correlated subquery
+subquery = SuperBotResponse.objects.filter(
+    user_id=OuterRef('user_id'),
+    job_id=OuterRef('job_id')
+)
+
+# update_fields — update only specific columns (efficient)
+job_applicant.save(update_fields=['comments'])
+4. List / Dict Comprehensions
+Extensively used to transform and filter data inline:
+
+
+# List comprehension
+emails = [recruiter['email'] for recruiter in team_lead['recruiters']]
+ids = ",".join([str(id) for id in total_admins if id is not None])  # with filter
+
+# Nested list comprehension
+all_emails = [r.get('email') for tl in team_leads for r in tl.get('recruiters')]
+
+# Dict comprehension
+pref_filter = {k: v for k, v in preference_filter.items() if v is not None}
+candidates_map = {a.user_id: a for a in candidates_qs}  # index by user_id
+
+# Q objects from list (used with reduce)
+q_objects = [Q(job_id=jid, user_id=uid) for jid, uid in bot_applicants_ids]
+5. functools.reduce with Q objects
+
+from functools import reduce
+from operator import or_
+
+# Combines many Q objects into one big OR query
+q_objects = [Q(job_id=j, user_id=u) for j, u in pairs]
+filter_q = reduce(or_, q_objects)
+JobApplicant.objects.filter(filter_q)
+# Equivalent to: Q(...) | Q(...) | Q(...) | ...
+6. Exception Handling
+Structured exception handling with multiple except blocks:
+
+
+try:
+    serializer = self.serializer_class(data=request.data)
+    if serializer.is_valid():
+        result = self.processing(serializer, request)
+except APIException as ex:         # catch DRF-specific errors
+    status_code = ex.get_codes()
+    response['error'] = str(ex)
+except Exception as ex:            # catch everything else
+    status_code = HTTP_422_UNPROCESSABLE_ENTITY
+    response['error'] = str(ex)
+
+# Nested try-except for specific sub-operations
+try:
+    credits = AICredits.objects.get(company_id=company_id)
+except ObjectDoesNotExist:
+    raise ValueError("No credits record found")
+7. Context Managers (with)
+
+# Database transactions — all or nothing
+with transaction.atomic():
+    job_applicant.save()
+    job_status.save()
+    # If any line fails, ALL changes are rolled back
+8. Django Signals
+Signals are Django's event system — decouple side effects from main logic:
+
+
+# Define signals
+ai_call_credit_deduction = django.dispatch.Signal()
+
+# Send a signal (trigger the event)
+ai_call_credit_deduction.send(sender=instance.__class__, instance=instance)
+
+# Listen to a signal (react to the event)
+@receiver(ai_call_credit_deduction)
+def new_deduct_calling_credit(sender, instance, **kwargs):
+    credits = AICredits.objects.get(company_id=instance.job.company_id)
+    credits.free_credits -= deduction_amount
+    credits.save()
+9. Async / Await (WebSockets)
+
+class Consumer(AsyncWebsocketConsumer):
+    async def connect(self):
+        await self.channel_layer.group_add(self.room_name, self.channel_name)
+        await self.accept()
+
+    async def receive(self, text_data):
+        data = json.loads(text_data)
+        # Bridge async → sync for DB queries
+        self.candidate = await self.get_candidate(self.assessment_id)
+
+    @sync_to_async
+    def get_candidate(self, assessment_id):
+        return JobCandidateOpenAiAssessment.objects.get(id=assessment_id)
+10. Serializers
+Two types used:
+
+
+# Plain Serializer — manual field definitions, no model binding
+class JobApplicantCommentSerializer(serializers.Serializer):
+    job_id = serializers.IntegerField(required=True)
+    user_id = serializers.IntegerField(required=True)
+    fullname = serializers.CharField(required=True)
+    remark = serializers.CharField(required=True, allow_blank=True)
+
+# ModelSerializer — auto-generates fields from the model
+class CompanyUnlockSerializer(serializers.ModelSerializer):
+    job_applicant_ids = serializers.ListField(required=False)
+    class Meta:
+        model = UnlockCredit
+        exclude = ('created_at', 'updated_at')
+Validation flow in base view:
+
+
+serializer = self.serializer_class(data=request.data)
+if serializer.is_valid():
+    result = self.processing(serializer, request)
+else:
+    response["verbose"] = serializer.errors  # e.g. {"job_id": ["This field is required."]}
+11. defaultdict
+Groups data without KeyError:
+
+
+from collections import defaultdict
+
+recruiter_revenue = defaultdict(int)   # default value is 0
+applicants_by_recruiter = defaultdict(list)  # default value is []
+
+for applicant in applicants:
+    applicants_by_recruiter[applicant.recruiter_id].append(applicant)
+    recruiter_revenue[applicant.recruiter_id] += applicant.revenue
+# No need to check if key exists first
+12. f-strings & String Formatting
+
+name = f"{user_dict.get('first_name')} {user_dict.get('last_name')}".strip().title()
+logger.error(f"Exception in RecruiterInterviewKitListApiView: {str(e)}")
+filename = '{}-{}_{}.{}'.format(prefix, instance.pk, self.file_type, ext)
+13. Pagination
+
+from rest_framework.pagination import PageNumberPagination
+
+paginator = PageNumberPagination()
+paginator.page_size = int(page_size) if page_size else 10
+
+paginated_kits = paginator.paginate_queryset(interview_kits, request)
+# ... process paginated_kits
+response = paginator.get_paginated_response(kit_list).data
+# Returns: { count, next, previous, results: [...] }
+14. Django Model Patterns
+
+class JobApplicant(models.Model):
+    # ForeignKey — many-to-one relationship
+    job = models.ForeignKey(JobDetail, on_delete=models.CASCADE)
+
+    # Various field types
+    user_id = models.IntegerField(default=0)
+    is_saved = models.BooleanField(default=False)
+    student_score = models.DecimalField(max_digits=5, decimal_places=2, null=True)
+    joining_date = models.DateField(null=True, blank=True)
+    create_time = models.DateTimeField(auto_now_add=True)  # set once on creation
+    update_time = models.DateTimeField(auto_now=True)       # updated every save
+
+    # JSON column — stores Python dict/list as JSON in DB
+    comments = JSONField(default=None, null=True, blank=True)
+
+    class Meta:
+        db_table = 'job_applicant'  # exact table name in MySQL
+
+    def __str__(self):
+        return str(self.job)  # string representation
+15. Settings Split Pattern
+
+settings/
+  base.py    ← shared config (installed apps, middleware, etc.)
+  devel.py   ← overrides for local dev (DEBUG=True, local DB)
+  prod.py    ← overrides for production (DEBUG=False, real DB)
+devel.py simply imports everything from base and overrides specific values:
+
+
+from .base import *
+DEBUG = True
+DATABASES = { 'default': { 'HOST': 'localhost', ... } }
+These 15 concepts cover the full technical depth of the project — from Python fundamentals (comprehensions, decorators, OOP) to Django-specific patterns (ORM, signals, migrations) to DRF patterns (serializers, views, pagination).
